@@ -135,11 +135,11 @@ describe("typos in sector and industry words", () => {
     expect(typoCorrection("reliance")).toBeNull()
     expect(typoCorrection("bank5ing")).toBeNull()
   })
-  test("no word of any listed company's name is one typo from the vocabulary", () => {
+  test("no word of any listed company's name, and no ticker, is one typo from the vocabulary", () => {
     const vocab = new Set(TYPO_VOCAB)
     const hijacked = new Set<string>()
     for (const c of companies) {
-      for (const word of normalizeName(c.name).split(/\s+/)) {
+      for (const word of [...normalizeName(c.name).split(/\s+/), c.ticker.toLowerCase()]) {
         if (vocab.has(word)) continue
         const fix = typoCorrection(word)
         if (fix) hijacked.add(`${word}->${fix} (${c.ticker})`)
