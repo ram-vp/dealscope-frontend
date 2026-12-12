@@ -176,6 +176,11 @@ const SECTOR_ALIASES: [string, string][] = [
   ["realty", "Real Estate"],
   ["automotive", "Automotive & Mobility"],
   ["mobility", "Automotive & Mobility"],
+  // "auto stocks" / "auto companies" is the usual Indian shorthand. Longer
+  // phrases ("auto parts", "auto ancillary", "industrials and auto") are
+  // matched first, so these only fire on the bare word.
+  ["autos", "Automotive & Mobility"],
+  ["auto", "Automotive & Mobility"],
   ["chemicals", "Chemicals"],
   ["metals", "Metals, Mining & Materials"],
   ["mining", "Metals, Mining & Materials"],
@@ -261,6 +266,78 @@ const HIGH_WORDS = ["high", "strong", "good", "great", "excellent", "top", "best
 const LOW_WORDS = ["low", "weak", "poor", "minimal", "small", "little", "cheap", "light"]
 
 // ---------------------------------------------------------------------------
+// Plurals and typos for the sector / industry vocabulary
+// ---------------------------------------------------------------------------
+
+const ALL_ALIASES = new Set<string>([
+  ...SECTOR_ALIASES.map(([a]) => a),
+  ...INDUSTRY_ALIASES.map(([a]) => a),
+])
+
+/** The other number of a word: "hospital" <-> "hospitals", "utility" <-> "utilities". */
+function otherNumber(word: string): string {
+  if (word.endsWith("ies")) return `${word.slice(0, -3)}y`
+  if (word.endsWith("s")) return word.slice(0, -1)
+  if (word.endsWith("y")) return `${word.slice(0, -1)}ies`
+  return `${word}s`
+}
+
+/** Regex source for an alias that also accepts the other number of its last
+ *  word ("hospitals" for "hospital", "logistic" for "logistics"). Skipped for
+ *  short words ("it", "tech", "auto") and wherever the other form is itself an
+ *  alias with its own meaning ("chemicals" is the Chemicals sector, "chemical"
+ *  the two chemical industries). */
+function aliasPattern(alias: string): string {
+  const words = alias.split(/\s+/)
+  const last = words.pop() as string
+  const other = otherNumber(last)
+  const otherAlias = [...words, other].join(" ")
+  const tail = last.length >= 5 && !ALL_ALIASES.has(otherAlias) ? `(?:${last}|${other})` : last
+  return [...words, tail].join("\\s+")
+}
+
+/** Damerau-Levenshtein distance, capped: returns limit + 1 once it is exceeded. */
+function editDistance(a: string, b: string, limit = 1): number {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 0; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+      }
+    }
+  }
+  return d[a.length][b.length]
+}
+
+/** Long single-word sector / industry names, and their other number. Only
+ *  these are typo-corrected: a one-letter slip in a 7+ letter word
+ *  ("techology", "pharmacutical", "chemcials", "infrastucture") is not a
+ *  company name, and tests/query-parser checks that no word in any listed
+ *  company's name sits one edit away from one of these. */
+export const TYPO_VOCAB: string[] = (() => {
+  const words = new Set<string>()
+  for (const alias of ALL_ALIASES) {
+    if (/\s/.test(alias) || alias.length < 7) continue
+    words.add(alias)
+    words.add(otherNumber(alias))
+  }
+  return [...words]
+})()
+const TYPO_VOCAB_SET = new Set(TYPO_VOCAB)
+
+/** The vocabulary word a token is a one-edit typo of, or null. */
+export function typoCorrection(token: string): string | null {
+  if (token.length < 7 || TYPO_VOCAB_SET.has(token) || !/^[a-z]+$/.test(token)) return null
+  const hits = TYPO_VOCAB.filter((w) => editDistance(token, w) === 1)
+  const stems = new Set(hits.map((w) => (TYPO_VOCAB_SET.has(otherNumber(w)) && otherNumber(w) < w ? otherNumber(w) : w)))
+  return stems.size === 1 ? hits[0] : null
+}
+
+// ---------------------------------------------------------------------------
 // Normalisation
 // ---------------------------------------------------------------------------
 
@@ -273,6 +350,13 @@ function normalizeQuery(q: string): string {
     .replace(/(\d),(?=\d{3}\b)/g, "$1") // 2,000 -> 2000
     .replace(/&/g, " and ")
     .replace(/[><]=?/g, (m) => ` ${m} `)
+    // "f.m.c.g" -> "fmcg", "p.e." -> "pe". Letters only, so "1.5" keeps its point.
+    .replace(/\b[a-z](?:\.[a-z])+\.?(?![a-z0-9])/g, (m) => m.replace(/\./g, ""))
+    // "debt-free", "high-growth", "fast-moving": a hyphen between letters is a
+    // word break. ("debt-free pharma" used to leave "debt-free" behind as a
+    // name search and return nothing.) Hyphenated tickers such as BAJAJ-AUTO
+    // never get here: isCompanyLookup() catches exact tickers first.
+    .replace(/([a-z])-(?=[a-z])/g, "$1 ")
     .replace(/[^a-z0-9.<>%+\-\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -345,6 +429,14 @@ export function parseQuery(raw: string): ParseResult {
   if (!raw || !raw.trim()) return { filters, recognised: false, matched }
 
   let q = normalizeQuery(raw.slice(0, MAX_QUERY_LENGTH))
+  q = q
+    .split(" ")
+    .map((tok) => {
+      const fixed = typoCorrection(tok)
+      if (fixed) matched.push(`typo:${tok}->${fixed}`)
+      return fixed ?? tok
+    })
+    .join(" ")
 
   /** Run `note` on every match. Returning false means "I did not understand
    *  this", and the matched text is put back so a later rule still gets a
@@ -385,7 +477,7 @@ export function parseQuery(raw: string): ParseResult {
   for (const [alias, labels, parentSector] of [...INDUSTRY_ALIASES].sort(
     (a, b) => b[0].length - a[0].length,
   )) {
-    const re = new RegExp(`\\b${alias.replace(/\s+/g, "\\s+")}\\b`, "g")
+    const re = new RegExp(`\\b${aliasPattern(alias)}\\b`, "g")
     if (re.test(q)) {
       for (const l of labels) if (!filters.industries.includes(l)) filters.industries.push(l)
       q = q.replace(re, " ")
@@ -399,7 +491,7 @@ export function parseQuery(raw: string): ParseResult {
   }
 
   for (const [alias, name] of [...SECTOR_ALIASES].sort((a, b) => b[0].length - a[0].length)) {
-    const re = new RegExp(`\\b${alias.replace(/\s+/g, "\\s+")}\\b`, "g")
+    const re = new RegExp(`\\b${aliasPattern(alias)}\\b`, "g")
     if (re.test(q)) {
       if (!filters.sectors.includes(name)) filters.sectors.push(name)
       sector = sector ?? name
@@ -563,6 +655,16 @@ export function parseQuery(raw: string): ParseResult {
     mergeConstraint(filters.numeric, "promoterPledge", { max: 0 })
     matched.push("zero:promoterPledge")
   })
+  // The same said the other way round: "promoter pledge zero", "pledge nil",
+  // "pledge free". ("promoter pledge zero" used to leave "zero" as a name search.)
+  consume(new RegExp(`\\b(?:promoter\\s+)?pledge\\s+(?:is\\s+)?(?:zero|nil|none|free|0\\s*%?)(?![\\d.])`, "g"), () => {
+    mergeConstraint(filters.numeric, "promoterPledge", { max: 0 })
+    matched.push("zero:promoterPledge")
+  })
+  consume(new RegExp(`\\bdebt\\s+(?:is\\s+)?(?:zero|nil|none)\\b`, "g"), () => {
+    mergeConstraint(filters.numeric, "totalDebt", { max: 0 })
+    matched.push("zero:totalDebt")
+  })
   consume(new RegExp(`\\b(?:debt\\s*free|zero\\s+debt|no\\s+debt)\\b`, "g"), () => {
     mergeConstraint(filters.numeric, "totalDebt", { max: 0 })
     matched.push("zero:totalDebt")
@@ -604,6 +706,16 @@ export function parseQuery(raw: string): ParseResult {
     } else {
       mergeConstraint(filters.numeric, key, { max: b.p25 })
       matched.push(`qual:low:${key}@${b.p25}`)
+    }
+  })
+
+  // Market shorthand for high revenue growth: "growth stocks", "growth
+  // companies", "fast growing". Alone, "growth" is still an unfinished screen.
+  consume(new RegExp(`\\b(?:growth\\s+(?:stocks?|compan(?:y|ies)|names|picks|plays)|fast(?:est)?\\s+growing)\\b`, "g"), () => {
+    const b = band("revenueGrowth", sector)
+    if (b) {
+      mergeConstraint(filters.numeric, "revenueGrowth", { min: b.p75 })
+      matched.push(`qual:high:revenueGrowth@${b.p75}`)
     }
   })
 
