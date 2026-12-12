@@ -560,7 +560,9 @@ export function mapCompanyRecord(r: CompanyRecord): Company {
     },
     financials: {
       marketCap: formatCr(r.market_cap),
-      marketCapAsOf: r.market_cap_as_of,
+      // No market cap -> no date: a date alone reads as "refreshed then"
+      // (four companies Yahoo has no cap for showed "21 Aug 2026").
+      marketCapAsOf: r.market_cap != null ? r.market_cap_as_of : null,
       peRatio: pe != null ? pe.toFixed(1) + "x" : "N/A",
       priceToBook: r.price_to_book != null ? r.price_to_book.toFixed(1) + "x" : "N/A",
       roe: formatPct(r.return_on_equity_pct),

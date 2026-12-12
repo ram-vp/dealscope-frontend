@@ -20,6 +20,13 @@ test("no P/E on losses", () => {
   expect([c.financials.peRatio, c.raw.peRatio]).toEqual(["N/A", null])
 })
 
+test("no market cap, no market-cap date (here or in the CSV)", () => {
+  const c = mapCompanyRecord({ ...record, market_cap: null, market_cap_as_of: "2026-08-21" })
+  expect([c.financials.marketCap, c.financials.marketCapAsOf]).toEqual(["N/A", null])
+  const dated = mapCompanyRecord({ ...record, market_cap: 1e10, market_cap_as_of: "2026-12-11" })
+  expect(dated.financials.marketCapAsOf).toBe("2026-12-11")
+})
+
 test("money: tiny is not nil, negatives read naturally", () => {
   expect(mapCompanyRecord({ ...record, revenue: 20000 }).metrics.revenue).toBe("< ₹1 Cr")
   expect(mapCompanyRecord({ ...record, revenue: 0 }).metrics.revenue).toBe("₹0 Cr")

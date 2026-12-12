@@ -383,7 +383,7 @@ export function TearSheetView({ company, weights, onBack, companies, deals, onSe
                   </p>
                 ) : (
                   <p className="font-mono text-xs leading-relaxed text-muted-foreground/70 py-4">
-                    Company profile is currently being compiled. Financial metrics and factor rankings above are live.
+                    No company profile is available for this company. Financial metrics and factor rankings above are live.
                   </p>
                 )}
               </div>
