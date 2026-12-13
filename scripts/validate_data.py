@@ -17,7 +17,9 @@ import json
 import sys
 from pathlib import Path
 
-MAX_SHRINK = 0.01
+# Up to 5% of companies may leave in one release: the backend deliberately
+# removes broken companies. A larger drop means a broken export.
+MAX_SHRINK = 0.05
 MAX_COVERAGE_DROP = 0.05
 COVERAGE_FIELDS = ["revenue", "ebitda_margin_pct", "market_cap"]
 # field -> (low, high); None = unbounded. Inclusive. Impossible, not merely unusual.

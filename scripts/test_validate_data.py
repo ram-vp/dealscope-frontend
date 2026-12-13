@@ -61,8 +61,15 @@ check("newer dates pass", validate(cand, base) == [])
 check("first ever release (no base) passes", validate(bundle(), None) == [])
 
 print("=== Structure ===")
+big = bundle(n=1000)
+cand = bundle(n=951)
+check("lost 4.9% of companies (planned removals) passes", validate(cand, big) == [])
+cand = bundle(n=949)
+check("lost 5.1% of companies blocks", "universe_shrink" in codes(validate(cand, big)))
+cand = bundle(n=20)
+check("broken export (20 companies) blocks", "universe_shrink" in codes(validate(cand, big)))
 cand = bundle(); cand["companies"] = cand["companies"][:100]; cand["meta"]["universe_size"] = 100
-check("lost >1% of companies blocks", "universe_shrink" in codes(validate(cand, base)))
+check("lost two-thirds of companies blocks", "universe_shrink" in codes(validate(cand, base)))
 cand = bundle(); cand["companies"][5]["ticker"] = cand["companies"][6]["ticker"]
 check("duplicate ticker blocks", "duplicate_ticker" in codes(validate(cand, base)))
 cand = bundle(); cand["meta"]["universe_size"] = 7
