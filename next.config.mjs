@@ -5,9 +5,10 @@
 // /_vercel/speed-insights on this domain, so no external origin is allowed at all.
 //
 // 'unsafe-inline' stays in script-src, knowingly. Pages are prerendered and
-// Next inlines per-build flight scripts (68 distinct hashes across 7 pages when
-// measured). Nonces need per-request rendering, which gives up the static CDN
-// cache; experimental.sri was tried and leaves those inline scripts unhashed.
+// Next inlines per-build flight scripts (re-measured 14 Dec 2026: 114 distinct
+// hashes across 8 pages, all changing with every build). Nonces need
+// per-request rendering, which gives up the static CDN cache; experimental.sri
+// was tried and leaves those inline scripts unhashed.
 // What limits it: script-src-attr 'none' (no inline event handlers), no eval,
 // no third-party origins to load from or send to, and the only raw-HTML sinks
 // are a constant boot script and "<"-escaped JSON-LD.
