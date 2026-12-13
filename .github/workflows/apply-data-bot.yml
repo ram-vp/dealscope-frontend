@@ -143,11 +143,34 @@ jobs:
     env:
       BRANCH: ${{ matrix.branch }}
     steps:
+      # Only the DealScope merge bot (a GitHub App) may update main once ruleset
+      # "Protect main" restricts updates; the backend's deploy key cannot. Its
+      # token does the git pushes (through checkout) and merges a rollback PR.
+      # Everything gh says on a PR stays on GITHUB_TOKEN: the backend's
+      # wait_for_frontend_pr.sh only trusts github-actions' "Squash-merged onto
+      # main as Ram VP" comment. Without the App (or if minting fails) the job
+      # falls back to GITHUB_TOKEN, which stops working once updates are restricted.
+      - name: Mint merge-bot token
+        id: merge-token
+        if: ${{ vars.DEALSCOPE_MERGE_APP_ID != '' }}
+        continue-on-error: true
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.DEALSCOPE_MERGE_APP_ID }}
+          private-key: ${{ secrets.DEALSCOPE_MERGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Warn when main updates fall back to GITHUB_TOKEN
+        if: ${{ steps.merge-token.outputs.token == '' }}
+        run: echo "::warning::Merge-bot token unavailable, so pushes use GITHUB_TOKEN. That fails once ruleset 'Protect main' restricts updates."
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ matrix.branch }}
           fetch-depth: 0
+          token: ${{ steps.merge-token.outputs.token || github.token }}
 
       - name: Verify only allowed data files changed vs main
         id: verify
@@ -330,6 +353,8 @@ jobs:
         if: ${{ always() && steps.merge.outputs.sha != '' && (steps.deploy.outputs.ok == 'false' || steps.canary.outputs.ok == 'false') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Merging the rollback PR updates main, so it needs the merge bot.
+          MERGE_GH_TOKEN: ${{ steps.merge-token.outputs.token || secrets.GITHUB_TOKEN }}
           SHA: ${{ steps.merge.outputs.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -344,7 +369,7 @@ jobs:
             --title "Rollback: ${SHA:0:7} failed its post-deploy canary" \
             --body "Automatic rollback. The deployment or live-site check for ${SHA} failed. Run: ${RUN_URL}"
           for _ in 1 2 3 4 5 6 7 8; do
-            gh pr merge "rollback/${SHA:0:7}" --squash --delete-branch && break
+            GH_TOKEN="$MERGE_GH_TOKEN" gh pr merge "rollback/${SHA:0:7}" --squash --delete-branch && break
             sleep 5
           done
           gh issue create --title "[DealScope] Data release rolled back (${SHA:0:7})" \

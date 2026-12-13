@@ -191,5 +191,31 @@ check("tests run read-only", "contents: write" not in tests and "secrets." not i
 check("tests don't leave a token in .git",
       tests.count("persist-credentials: false") == tests.count("uses: actions/checkout"))
 
+print("=== Merge-bot token (deploy key can be locked out of main) ===")
+
+
+def step_block(name):
+    """The whole YAML block of a named step in the apply job."""
+    return BOT.split(f"      - name: {name}", 1)[1].split("\n      - name: ", 1)[0]
+
+
+mint = step_block("Mint merge-bot token")
+check("the merge-bot token is minted from the App variable and secret",
+      "vars.DEALSCOPE_MERGE_APP_ID" in mint and "secrets.DEALSCOPE_MERGE_APP_PRIVATE_KEY" in mint)
+check("it asks only for contents + pull-requests write",
+      re.findall(r"permission-([a-z-]+):", mint) == ["contents", "pull-requests"])
+check("a failed mint falls back instead of stopping the release", "continue-on-error: true" in mint)
+apply_checkout = BOT.split("  apply:", 1)[1].split("      - name: Checkout", 1)[1].split("\n      - name: ", 1)[0]
+check("git in the apply job pushes with the merge bot, GITHUB_TOKEN as fallback",
+      "token: ${{ steps.merge-token.outputs.token || github.token }}" in apply_checkout)
+check("the merge note stays a github-actions comment (the backend trusts only that)",
+      "GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}" in step_block(MERGE))
+rollback = step_block("Roll back the merge if the deploy or canary failed")
+check("the rollback merge (an update to main) uses the merge bot",
+      'GH_TOKEN="$MERGE_GH_TOKEN" gh pr merge' in rollback
+      and "MERGE_GH_TOKEN: ${{ steps.merge-token.outputs.token || secrets.GITHUB_TOKEN }}" in rollback)
+check("the rollback issue is still opened with GITHUB_TOKEN (the App has no issues permission)",
+      "GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}" in rollback and 'GH_TOKEN="$MERGE_GH_TOKEN" gh issue' not in rollback)
+
 print(f"\n{checks - failures}/{checks} checks passed")
 sys.exit(1 if failures else 0)
