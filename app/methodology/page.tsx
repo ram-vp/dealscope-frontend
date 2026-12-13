@@ -60,13 +60,14 @@ export default function MethodologyPage() {
         id="universe"
         index={1}
         label="Universe"
-        title="Every active NSE equity"
+        title="NSE-listed companies"
         kicker={`${companies.length.toLocaleString("en-IN")} companies`}
         display
       >
         <Prose>
           <p>
-            DealScope covers all active NSE-listed equities. Share prices and market capitalisation refresh after each
+            DealScope covers NSE-listed companies with enough reported data to score; companies with incomplete data
+            are left out. Share prices and market capitalisation refresh after each
             trading day (latest: <strong>{PRICES_AS_OF}</strong>). Fundamentals are trailing quarterly and annual figures
             from the latest pull (latest: <strong>{FUNDAMENTALS_AS_OF}</strong>).
           </p>

@@ -12,7 +12,7 @@ export const SITE = {
     "Screen NSE-listed Indian companies by sector-relative operating percentiles, peer trading multiples, and promoter pledge telemetry. Free, no account required.",
   tagline: "Sector-relative screening and comps for NSE-listed companies.",
   owner: "Ramsuthakaran VP",
-  builder: "Ram",
+  builder: "Ram VP",
   linkedin: "https://www.linkedin.com/in/ramsuthakaran-vp-778b4731b/",
 } as const
 

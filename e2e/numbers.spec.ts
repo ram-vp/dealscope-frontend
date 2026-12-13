@@ -46,3 +46,12 @@ for (const row of picked.values()) {
     }
   })
 }
+
+for (const [ticker, noted] of [["INFY", true], ["HCLTECH", true], ["TCS", false]] as const) {
+  test(`US-dollar note on the tear sheet: ${ticker}`, async ({ page }) => {
+    await open(page, `/?view=detail&ticker=${ticker}`)
+    await expect(page.getByTestId("metric-Market Cap")).toBeVisible()
+    await expect(page.getByTestId("usd-note")).toHaveCount(noted ? 1 : 0)
+    if (noted) await expect(page.getByTestId("usd-note")).toHaveText("Reports in US dollars; some figures not shown.")
+  })
+}

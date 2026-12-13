@@ -14,7 +14,7 @@ export const metadata = pageMetadata({
   path: "/about",
   title: "About",
   description:
-    "DealScope scores every NSE-listed company against its own sector. Why it exists, the rules it follows, and the details behind it.",
+    "DealScope scores NSE-listed companies against their own sector. Why it exists, the rules it follows, and the details behind it.",
 })
 
 const FIGURES = [
@@ -44,9 +44,12 @@ const LINK =
 
 const COLOPHON: { term: string; id?: string; value: React.ReactNode }[] = [
   { term: "Built by", value: `${SITE.builder}, as an independent project` },
-  { term: "Coverage", value: `All active NSE equities, ${companies.length.toLocaleString("en-IN")} companies` },
+  {
+    term: "Coverage",
+    value: `${companies.length.toLocaleString("en-IN")} NSE-listed companies. Companies with incomplete data are left out.`,
+  },
   { term: "Data", value: "Yahoo Finance and NSE disclosures" },
-  { term: "Refreshed", value: "Prices after each trading day; fundamentals in batches" },
+  { term: "Refreshed", value: "Prices after each trading day; fundamentals every quarter" },
   { term: "Built with", value: "Next.js on Vercel, fed by a Python data pipeline" },
   { term: "Price", value: "Free, with no account" },
   {
@@ -86,7 +89,7 @@ export default function AboutPage() {
         lede={
           <>
             <span className="block text-2xl sm:text-[2rem] font-medium leading-[1.25] tracking-tight text-foreground text-balance">
-              Every NSE-listed company, scored against its own sector.
+              NSE-listed companies, each scored against its own sector.
             </span>
             <span className="mt-5 block text-muted-foreground">
               A 15% margin is ordinary in software and excellent in a factory. DealScope reads each company against the
