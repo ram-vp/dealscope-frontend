@@ -203,18 +203,14 @@ test("an unknown pledge is not reported as unencumbered", async ({ page }) => {
   await expect(page.getByText("Unencumbered")).toHaveCount(0)
 })
 
-// Audit 13 Dec 2026: four companies have no market cap on Yahoo (ARTEMISMED,
-// GUJRAFFIA, SINGERIND, ZODIAC); the tear sheet showed "Market Cap 21 Aug 2026"
-// above an empty card.
-test("a company with no market cap shows no market-cap date", async ({ page }) => {
-  await open(page, "/?view=detail&ticker=ARTEMISMED")
-  await expect(page.getByText(/Market Cap N\/A · Fundamentals/i)).toBeVisible()
-})
+// 14 Dec 2026: companies with no market cap (ARTEMISMED, GUJRAFFIA, SINGERIND,
+// ZODIAC) are now removed from the data (backend data/removed_companies.csv),
+// so the old "no market-cap date" check has no company left to test.
 
 // AI profiles stopped at 2,216 of 2,381 companies by decision (21 Jul 2026);
 // "currently being compiled" promised work that is not happening.
 test("a company without a profile says so plainly", async ({ page }) => {
-  await open(page, "/?view=detail&ticker=ASTAR")
+  await open(page, "/?view=detail&ticker=AAREYDRUGS")
   await expect(page.getByText(/No company profile is available for this company\./)).toBeVisible()
   await expect(page.getByText(/being compiled/)).toHaveCount(0)
 })
