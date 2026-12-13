@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test"
 import { open, searchBox } from "./helpers"
 
 const BASE = "https://dealscope-screener.vercel.app"
-const PAGES = ["/", "/about", "/privacy", "/terms", "/disclaimer"]
+const PAGES = ["/", "/about", "/methodology", "/privacy", "/terms", "/disclaimer"]
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false })
@@ -29,6 +29,16 @@ for (const path of PAGES) {
       expect(JSON.parse(json)["@context"]).toBe("https://schema.org")
     }
     await expect(page.locator('script[type="application/ld+json"]')).not.toHaveCount(0)
+  })
+}
+
+// Contact is LinkedIn, linked from the About page only. No email address anywhere.
+for (const path of PAGES) {
+  test(`${path} shows no email, and LinkedIn only on /about`, async ({ request }) => {
+    const html = await (await request.get(path)).text()
+    expect(html).not.toMatch(/mailto:|[\w.+-]+@(gmail|yahoo|outlook|hotmail)\.com/i)
+    const linkedinLinks = html.match(/<a[^>]+href="https:\/\/www\.linkedin\.com\//g) ?? []
+    expect(linkedinLinks).toHaveLength(path === "/about" ? 1 : 0)
   })
 }
 

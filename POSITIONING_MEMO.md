@@ -1,7 +1,7 @@
 # 🧭 DealScope Positioning Memo: Strategy, Boundaries & Message Hierarchy
 
 **Product:** DealScope (`dealscope-screener.vercel.app`)  
-**Builder:** Ram (`ramsuthakaran.vp@gmail.com`)  
+**Builder:** Ram (`[email removed]`)  
 **Target Market:** M&A Associates, Corporate Development Analysts, Private Equity Deal Scouts, Investment Banking Analysts, Equity Research Associates  
 **Positioning Locked:** Free, login-free acquisition screening workbench & comps tool for NSE-listed Indian equities
 
@@ -112,7 +112,7 @@ graph TD
 ### Layer 5: Section 05 & Footer / Comps & Authorship
 * **Header 05:** `05 / TRANSACTION BENCHMARKS` — `727 PRECEDENT M&A DEALS (2006–2025)`
 * **Footer:** `DEALSCOPE · Listed India M&A and Comps Workbench`
-* **Builder Credit:** `Built by Ram` · [LinkedIn](https://www.linkedin.com/in/ramsuthakaran-vp-778b4731b/) · [Email](mailto:ramsuthakaran.vp@gmail.com) · `Free and public research tool. Not investment advice.`
+* **Builder Credit:** `Built by Ram` · [LinkedIn](https://www.linkedin.com/in/ramsuthakaran-vp-778b4731b/) · [Email](https://dealscope-screener.vercel.app/about#contact) · `Free and public research tool. Not investment advice.`
 
 ---
 
