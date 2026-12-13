@@ -1,17 +1,20 @@
+# Version-update PRs are off. Weekly bumps (majors included) kept breaking a
+# working site: TypeScript 6, lucide-react 1.x, a jsdom major. Dependencies
+# are exact pins in package.json, Node is .node-version, actions are pinned by
+# commit SHA, and upgrades happen on purpose once a year (backend repo,
+# MAINTENANCE.md), behind the full test suite.
+#
+# open-pull-requests-limit: 0 stops version updates only. Security updates,
+# when enabled for this repository, still open PRs for known vulnerabilities.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      interval: monthly
+    open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-    groups:
-      actions:
-        patterns: ['*']
+      interval: monthly
+    open-pull-requests-limit: 0

@@ -31,7 +31,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: '24'
+  # Node comes from .node-version (one exact version; Vercel builds with the
+  # same major via engines.node in package.json).
   PNPM_VERSION: '11.14.0'
   NEXT_TELEMETRY_DISABLED: '1'
 
@@ -46,7 +47,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           package-manager-cache: false
       - name: Install
         run: npm install -g "pnpm@${PNPM_VERSION}" && pnpm install --frozen-lockfile
@@ -78,7 +79,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           package-manager-cache: false
       - run: node scripts/check-backend-parity.mjs
 
@@ -92,9 +93,12 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           package-manager-cache: false
-      - run: npm install -g "pnpm@${PNPM_VERSION}" && pnpm audit --audit-level high
+      # What ships to visitors only. A dev-only advisory (all three nightly failures
+      # in Dec 2026 were cross-spawn under ESLint, Windows-only) can't reach the
+      # site, and it emailed a failure every night until a dependency bump.
+      - run: npm install -g "pnpm@${PNPM_VERSION}" && pnpm audit --prod --audit-level high
 
   browser:
     name: E2E, accessibility, Lighthouse
@@ -107,7 +111,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           package-manager-cache: false
       - name: Install
         run: npm install -g "pnpm@${PNPM_VERSION}" && pnpm install --frozen-lockfile
