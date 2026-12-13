@@ -3,14 +3,22 @@
 //   pnpm build && pnpm start &
 //   pnpm lighthouse
 //
-// Median of three mobile runs. Budgets sit a little under what the site scores,
-// so shared-runner noise doesn't fail builds but a real regression does.
+// Median of three mobile runs. Budgets sit a little under what the site scores
+// on a quiet machine, and a miss exits 1 so a real regression shows up locally.
+//
+// CI runs it with LIGHTHOUSE_ADVISORY=1: the scores go to the job summary and a
+// miss is a warning annotation, never a failure. Lighthouse simulates a 4x
+// slower CPU from what it measured, so the shared runners' CPU noise moved the
+// results page's score by 5-10 points between identical runs (65-72 against a
+// budget of 70) and failed PRs and main for no code change.
 
+import { appendFileSync } from "node:fs"
 import { launch } from "chrome-launcher"
 import lighthouse from "lighthouse"
 import { chromium } from "@playwright/test"
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000"
+const ADVISORY = process.env.LIGHTHOUSE_ADVISORY === "1"
 const RUNS = 3
 const BUDGETS = [
   { path: "/", performance: 85, lcp: 3500 },
@@ -50,6 +58,7 @@ async function auditWithRetry(url) {
 }
 
 let failed = false
+const summary = ["| Page | Check | Median | Budget | |", "|---|---|---|---|---|"]
 for (const budget of BUDGETS) {
   const runs = []
   for (let i = 0; i < RUNS; i++) runs.push(await auditWithRetry(BASE + budget.path))
@@ -59,14 +68,26 @@ for (const budget of BUDGETS) {
   const checks = [
     ["performance", score("performance"), ">=", budget.performance],
     ["LCP ms", Math.round(metric("largest-contentful-paint")), "<=", budget.lcp],
+    ["TBT ms", Math.round(metric("total-blocking-time")), null, null],
     ["CLS", +metric("cumulative-layout-shift").toFixed(3), "<=", MAX_CLS],
     ...Object.entries(FLOORS).map(([id, floor]) => [id, score(id), ">=", floor]),
   ]
   console.log(budget.path)
   for (const [name, value, op, limit] of checks) {
-    const ok = op === ">=" ? value >= limit : value <= limit
+    const ok = op === null || (op === ">=" ? value >= limit : value <= limit)
     failed ||= !ok
-    console.log(`  ${ok ? "ok  " : "FAIL"}  ${name} ${value} (${op} ${limit})`)
+    console.log(`  ${ok ? "ok  " : "MISS"}  ${name} ${value}${op ? ` (${op} ${limit})` : ""}`)
+    summary.push(`| \`${budget.path}\` | ${name} | ${value} | ${op ? `${op} ${limit}` : "info"} | ${ok ? "ok" : "miss"} |`)
+    if (!ok && ADVISORY) {
+      console.log(`::warning title=Lighthouse (advisory)::${budget.path} ${name} ${value}, budget ${op} ${limit}`)
+    }
   }
 }
-process.exit(failed ? 1 : 0)
+
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const heading = ADVISORY
+    ? "## Lighthouse (advisory, mobile, median of 3)\n\nShared runners' CPU varies, so a miss here is a prompt to re-measure on a quiet machine, not a failure.\n"
+    : "## Lighthouse budget (mobile, median of 3)\n"
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${heading}\n${summary.join("\n")}\n`)
+}
+process.exit(failed && !ADVISORY ? 1 : 0)

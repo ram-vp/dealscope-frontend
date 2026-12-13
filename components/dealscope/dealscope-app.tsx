@@ -82,7 +82,7 @@ export function DealScopeApp({ summary }: { summary: UniverseSummary }) {
   const appliedSearch = useRef<string | null>(null)
   const focusHeading = useRef(false)
 
-  const syncFromUrl = useCallback(() => {
+  const syncFromUrl = useCallback((): View => {
     appliedSearch.current = window.location.search
     const decoded = decodeUrlState(new URLSearchParams(window.location.search))
     // Only real sector and industry names: a link's own words would otherwise
@@ -98,6 +98,7 @@ export function DealScopeApp({ summary }: { summary: UniverseSummary }) {
     setRawText(decoded.screen.text)
     setDebouncedText(decoded.screen.text)
     if (decoded.weights) setWeights(decoded.weights)
+    return decoded.view
   }, [summary.sectors, summary.industryGroups])
 
   const syncFromRouter = useCallback(() => {
@@ -114,14 +115,27 @@ export function DealScopeApp({ summary }: { summary: UniverseSummary }) {
     [syncFromUrl],
   )
 
+  // Deep links: lib/boot-script.ts hides the prerendered landing markup. Unhide
+  // it only once the deep-linked view has been committed, i.e. after React has
+  // unmounted the landing view. Unhiding it while the landing view was still
+  // mounted let the landing's own effects (Reveal, AnimatedNoise) lay out the
+  // whole landing page just before it was thrown away: ~160ms of a throttled
+  // mobile main thread, spent before the results could start rendering.
+  // Declared before the URL sync below, so on the first commit it runs while
+  // nothing has been applied yet and does nothing.
+  useLayoutEffect(() => {
+    if (appliedSearch.current !== null) document.documentElement.removeAttribute("data-deeplink")
+  }, [view])
+
   useLayoutEffect(() => {
     // Read before syncing: text typed into the prerendered box before hydration.
     const early = rootRef.current?.querySelector<HTMLInputElement>("input[data-screen-input]")?.value
     // The URL is the external system here, and is unknowable while prerendering.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    syncFromUrl()
+    const initialView = syncFromUrl()
     if (early && !window.location.search) setRawText(early)
-    document.documentElement.removeAttribute("data-deeplink")
+    // No view change is coming, so the effect above won't run again: unhide now.
+    if (initialView === "landing") document.documentElement.removeAttribute("data-deeplink")
 
     const onPopState = () => {
       // Hash-only moves (the skip link) aren't a view change.
