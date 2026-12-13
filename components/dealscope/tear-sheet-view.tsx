@@ -21,7 +21,7 @@ import { formatAsOfDate } from "@/components/dealscope/data-freshness"
 import { OwnershipBadge } from "@/components/dealscope/ownership-badges"
 import { AppLink } from "@/components/dealscope/app-link"
 import { LoadError } from "@/components/dealscope/load-error"
-import { isoDay, newestFirst, safeHref, valuationNotes } from "@/lib/display"
+import { isoDay, newestFirst, reportsInUsd, safeHref, valuationNotes } from "@/lib/display"
 import { scoreRationale } from "@/lib/score-rationale"
 import { FactorRadarChart } from "@/components/dealscope/factor-radar-chart"
 import { cn } from "@/lib/utils"
@@ -159,6 +159,11 @@ export function TearSheetView({ company, weights, onBack, companies, deals, onSe
             label="Key Financials"
             subtitle={`Market Cap ${formatAsOfDate(fin.marketCapAsOf)} · Fundamentals ${formatAsOfDate(company.asOfDate)}`}
           />
+          {reportsInUsd(company.ticker) && (
+            <p data-testid="usd-note" className="font-mono text-xs leading-relaxed text-muted-foreground mb-4 sm:mb-5">
+              Reports in US dollars; some figures not shown.
+            </p>
+          )}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5 md:gap-4">
             {financialCards.map((card) => (
               <FinancialCard

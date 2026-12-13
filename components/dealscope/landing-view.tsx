@@ -10,6 +10,7 @@ import { ScreenBar } from "@/components/dealscope/screen-bar"
 import { ExampleScreens } from "@/components/dealscope/example-screens"
 import type { ScreenFilters, FilterChip } from "@/lib/screener"
 import type { ExampleScreen } from "@/lib/example-screens"
+import { SITE } from "@/lib/site"
 import { cn } from "@/lib/utils"
 
 interface LandingViewProps {
@@ -102,7 +103,8 @@ export function LandingView({
 
           {/* Pitch / Subtitle */}
           <p className="mt-2.5 sm:mt-3 font-sans text-sm sm:text-base md:text-lg text-foreground/90 font-medium tracking-tight max-w-xl text-balance px-2">
-            Every NSE-listed company, scored within its sector the way a deal team screens targets.
+            A free stock screener for NSE-listed Indian companies, built by {SITE.builder}. Prices update every trading
+            day; fundamentals every quarter.
           </p>
 
           {/* Search Module (Constrained to max-w-xl to eliminate dead space) */}
@@ -219,7 +221,7 @@ export function LandingView({
           <div className="mt-6 sm:mt-8 w-full max-w-xl border-t border-border/40 pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3 font-mono text-[10px] sm:text-[11px] text-muted-foreground">
             <div className="flex items-center gap-1.5 whitespace-nowrap">
               <span className="uppercase tracking-wider text-muted-foreground/70 text-[9px] sm:text-[10px]">Coverage:</span>
-              <span className="text-foreground font-medium">All NSE Equities</span>
+              <span className="text-foreground font-medium">{totalCount.toLocaleString("en-IN")} NSE Companies</span>
             </div>
             <span className="hidden sm:inline text-border">·</span>
             <div className="flex items-center gap-1.5 whitespace-nowrap">

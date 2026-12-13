@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { type Page, expect, test } from "@playwright/test"
 import { open, resultRows, searchBox } from "./helpers"
 
-// The audit items, as attacks. Numbers match RESTORE_AND_SECURITY_REPORT.md.
+// The audit items, as attacks.
 
 const PAYLOADS = [
   "<img src=x onerror=window.__pwned=1>",

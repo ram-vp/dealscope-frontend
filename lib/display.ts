@@ -27,6 +27,16 @@ export function safeHref(link: string): string | null {
   return /^https?:\/\//i.test(link) ? link : null
 }
 
+// These two file their accounts in US dollars, and the pipeline blanks rupee
+// fields it cannot trust, so some of their figures are missing. The data has no
+// currency field, hence a list.
+const USD_REPORTERS = new Set(["INFY", "HCLTECH"])
+
+/** True when a company reports in US dollars and some rupee figures are blank. */
+export function reportsInUsd(ticker: string): boolean {
+  return USD_REPORTERS.has(ticker)
+}
+
 /** valuation_note covers both methods, in backend field names. Give each card
  *  only what is about it, in plain English. */
 export function valuationNotes(company: Company): { evEbitda: string | null; pe: string | null } {

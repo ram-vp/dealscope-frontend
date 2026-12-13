@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { displayDay, safeHref, valuationNotes } from "../display"
+import { displayDay, reportsInUsd, safeHref, valuationNotes } from "../display"
 import { buildCompsCsv } from "../export-comps-csv"
 import { DEFAULT_WEIGHTS, type Weights, computeScore, mapCompanyRecord } from "../dealscope-data"
 import { scoreRationale } from "../score-rationale"
@@ -72,4 +72,8 @@ test("CSV text can't be a formula, numbers keep their sign", () => {
   const csv = buildCompsCsv([company], DEFAULT_WEIGHTS)
   expect(csv).toContain("'=HYPERLINK(1)")
   expect(csv).toContain(",-12.00,")
+})
+
+test("only the US-dollar reporters get the currency note", () => {
+  expect(["INFY", "HCLTECH", "TCS", "WIPRO"].map(reportsInUsd)).toEqual([true, true, false, false])
 })
