@@ -1,5 +1,6 @@
 import Link from "next/link"
-import { Linkedin, Mail, ArrowUpRight } from "lucide-react"
+import { Mail, ArrowUpRight } from "lucide-react"
+import { LinkedinIcon } from "@/components/dealscope/linkedin-icon"
 import { AnimatedNoise } from "@/components/animated-noise"
 import { FUNDAMENTALS_AS_OF, PRICES_AS_OF } from "@/components/dealscope/data-freshness"
 import datasetMeta from "@/data/dataset-meta.json"
@@ -78,7 +79,7 @@ export default function AboutPage() {
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-1.5 border border-border/60 bg-card/40 hover:border-accent hover:text-accent px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-foreground font-medium transition-colors min-h-[44px] sm:min-h-0"
               >
-                <Linkedin aria-hidden="true" className="w-3.5 h-3.5 text-accent" />
+                <LinkedinIcon aria-hidden="true" className="w-3.5 h-3.5 text-accent" />
                 <span>LinkedIn</span>
                 <ArrowUpRight aria-hidden="true" className="w-3 h-3 opacity-60" />
               </a>
@@ -377,7 +378,7 @@ export default function AboutPage() {
                 rel="noopener noreferrer"
                 className="text-foreground hover:text-accent transition-colors inline-flex items-center gap-1.5 uppercase text-xs font-medium"
               >
-                <Linkedin aria-hidden="true" className="w-3.5 h-3.5 text-accent" />
+                <LinkedinIcon aria-hidden="true" className="w-3.5 h-3.5 text-accent" />
                 <span>LinkedIn</span>
                 <ArrowUpRight aria-hidden="true" className="w-2.5 h-2.5 opacity-60" />
               </a>
