@@ -179,7 +179,7 @@ Judgement calls you may not expect:
 
 1. **How to score banks.** Options: leave unscored (current), or add ROE as a factor for Financial Services. That is a methodology change, so I didn't make it.
 2. **Legal review, especially SEBI.** The Research Analyst rules cover "research analysis" and "opinion concerning securities" made available to the public. Scores plus implied value ranges may fall inside that, and a disclaimer may not cure it. Ask a securities lawyer. The legal pages are drafts written from secondary summaries, not legal advice.
-3. **Contact identity.** The legal pages and security.txt use your name and personal Gmail. The privacy page commits you to answering grievances within 90 days.
+3. **Contact identity.** The legal pages and security.txt use your name and personal email. The privacy page commits you to answering grievances within 90 days.
 4. **Duplicate deals.** Review the list above.
 5. **GitHub repo homepage** points to `dealscope-frontend.vercel.app`, which returns 404. Change it to `dealscope-screener.vercel.app`.
 6. **Per-company pages** (`/company/TCS`) would fix deep-link mobile LCP and make 2,381 companies indexable.

@@ -23,6 +23,7 @@ const VIEWS = [
   "/?view=detail&ticker=TCS",
   "/?view=detail&ticker=HDFCBANK",
   "/about",
+  "/methodology",
   "/privacy",
   "/terms",
   "/disclaimer",

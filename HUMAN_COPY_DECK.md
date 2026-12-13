@@ -426,7 +426,7 @@ export const metadata: Metadata = {
       <ArrowUpRight className="w-3 h-3 opacity-60" />
     </a>
     <a
-      href="mailto:ramsuthakaran.vp@gmail.com"
+      href="https://dealscope-screener.vercel.app/about#contact"
       className="inline-flex items-center gap-1.5 border border-border/60 bg-card/40 hover:border-accent hover:text-accent px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-foreground font-medium transition-colors"
     >
       <Mail className="w-3.5 h-3.5 text-accent" />
@@ -513,7 +513,7 @@ export const metadata: Metadata = {
 ```tsx
 {/* Fix contact email link */}
 <a
-  href="mailto:ramsuthakaran.vp@gmail.com"
+  href="https://dealscope-screener.vercel.app/about#contact"
   title="Email Ram directly"
   className="inline-flex items-center gap-1 text-muted-foreground hover:text-accent transition-colors px-2 py-1 border border-border/40 hover:border-accent text-[11px] uppercase tracking-wider"
 >

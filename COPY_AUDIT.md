@@ -91,7 +91,7 @@ However, the previous website language suffered from four pervasive copy defects
 | `app/about/page.tsx:10` | `title: "About & Methodology — DealScope"` | Em dash `—`. | `title: "About & Methodology: DealScope"` |
 | `app/about/page.tsx:51` | `An open, login-free acquisition screening workbench for NSE-listed Indian companies. Evaluates 2,381 equities against empirical sector distributions and anchors indicative trading multiple valuation ranges.` | Good content, but can be crisper. | `An open, login-free M&A and comps workbench for NSE-listed Indian companies. Benchmarks 2,381 equities against empirical 13-sector distributions and provides indicative trading multiple valuation ranges.` |
 | `app/about/page.tsx:65` | `Conceived and coded to make Indian public company comps and screening transparent, sector-relative, and accessible.` | Academic-sounding ("Conceived and coded"). | `Built solo by Ram to provide transparent, sector-relative comps and screening for Indian public markets.` |
-| `components/about/about-nav.tsx:78` | `href="mailto:vpram2007@gmail.com"` | **Wrong email address** (must be `ramsuthakaran.vp@gmail.com`). | `href="mailto:ramsuthakaran.vp@gmail.com"` |
+| `components/about/about-nav.tsx:78` | `href="https://dealscope-screener.vercel.app/about#contact"` | **Wrong email address** (must be `[email removed]`). | `href="https://dealscope-screener.vercel.app/about#contact"` |
 | `app/about/page.tsx:140-178` | Comparison box with red X and green checks claiming competitors "Quietly substitute missing data with zeros or averages" | Cheap SaaS template + factual inaccuracy about Screener.in. | Replace with a professional **Positioning & Analytical Scope** comparison table separating bottom-up stock screeners from top-down M&A triage workbenches. |
 | `app/about/page.tsx:175` | `Zero data imputation: missing metrics stay missing (`—`).` | Em dash `—`. | `Zero data imputation: missing metrics stay missing (shown as N/A).` |
 | `app/about/page.tsx:308` | `If Net Income ≤ 0, P/E range is shown as unavailable (`—`).` | Em dash `—`. | `If Net Income ≤ 0, P/E range is marked as N/A.` |
@@ -130,7 +130,7 @@ However, the previous website language suffered from four pervasive copy defects
 - The factual telemetry: `2,381 companies`, `13 sectors`, `124 industries`, `727 deals`, `As of 26 Aug 2026 / 11 Jul 2026`.
 - The mathematical formulas and transparent percentile methodology.
 - The dark terminal aesthetic with amber accents.
-- Simple, honest builder attribution: `Built by Ram` with LinkedIn and `ramsuthakaran.vp@gmail.com`.
+- Simple, honest builder attribution: `Built by Ram` with LinkedIn and `[email removed]`.
 
 ### What to CUT:
 - Generic vanity labels: `"Institutional"`, `"Intelligence"`, `"Deterministic Math"`, `"Quantitative Dossier"`, `"Control Variables"`.

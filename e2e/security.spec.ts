@@ -18,7 +18,8 @@ test("security headers", async ({ request }) => {
 
 test("security.txt is served and not about to expire", async ({ request }) => {
   const text = await (await request.get("/.well-known/security.txt")).text()
-  expect(text).toContain("Contact: mailto:")
+  expect(text).toContain("Contact: https://dealscope-screener.vercel.app/about#contact")
+  expect(text).not.toContain("mailto:")
   const expires = new Date(text.match(/Expires: (\S+)/)![1]).getTime()
   expect(expires, "renew Expires in public/.well-known/security.txt").toBeGreaterThan(Date.now() + 30 * 86_400_000)
 })
@@ -30,7 +31,7 @@ test("the image optimizer refuses remote sources and SVG", async ({ request }) =
   expect((await image("/apple-icon.png")).status()).toBe(200)
 })
 
-for (const path of ["/", "/?view=results", "/?view=detail&ticker=TCS", "/about", "/privacy", "/terms", "/disclaimer"]) {
+for (const path of ["/", "/?view=results", "/?view=detail&ticker=TCS", "/about", "/methodology", "/privacy", "/terms", "/disclaimer"]) {
   test(`no CSP, hydration or console errors: ${path}`, async ({ page }) => {
     const errors: string[] = []
     page.on("pageerror", (error) => errors.push(error.message))
