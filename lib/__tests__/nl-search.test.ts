@@ -76,7 +76,7 @@ describe("hyphenated phrases", () => {
     expect(parseQuery(a).filters.text).toBe("")
   })
   test("hyphenated tickers are still company lookups", () => {
-    for (const t of ["BAJAJ-AUTO", "bajaj-auto", "NAM-INDIA", "HCL-INSYS"]) {
+    for (const t of ["BAJAJ-AUTO", "bajaj-auto", "NAM-INDIA", "BOSCH-HCIL"]) {
       expect(isCompanyLookup(companies, t)).toBe(true)
       expect(tickers(t)[0]).toBe(t.toUpperCase())
     }
