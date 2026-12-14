@@ -14,7 +14,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import re
 import sys
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 # Up to 5% of companies may leave in one release: the backend deliberately
@@ -40,6 +43,10 @@ RANGES = {
 }
 ORDERED = [("ev_ebitda_low", "ev_ebitda_high"), ("pe_implied_low", "pe_implied_high")]
 MAX_NEWS_SHRINK = 0.10
+ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# The backend stamps dates in IST, which runs ahead of the UTC runner clock.
+FUTURE_GRACE = timedelta(days=1)
+BANDS = ("filter_bands", "sector_bands")
 
 
 def load_bundle(directory):
@@ -55,6 +62,8 @@ def load_bundle(directory):
         "narratives": read("narratives.json"),
         "meta": read("dataset-meta.json"),
         "news": read("news.json"),
+        "filter_bands": read("filter-bands.json"),
+        "sector_bands": read("sector-bands.json"),
     }
 
 
@@ -74,7 +83,7 @@ def _violations(companies):
             if _is_placeholder(c, field):
                 count += 1
                 continue
-            if isinstance(v, bool) or not isinstance(v, (int, float)):
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
                 count += 1
             elif (low is not None and v < low) or (high is not None and v > high):
                 count += 1
@@ -105,12 +114,22 @@ def _news_problems(news, base_news):
     return problems
 
 
+def _iso_date(value):
+    """The date if value is a real YYYY-MM-DD date, else None."""
+    if not isinstance(value, str) or not ISO_DATE.match(value):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
 def _coverage(companies, field):
     real = sum(1 for c in companies if c.get(field) is not None and not _is_placeholder(c, field))
     return real / max(len(companies), 1)
 
 
-def validate(candidate, base):
+def validate(candidate, base, today=None):
     problems = []
     comps = candidate.get("companies")
     if not isinstance(comps, list) or not all(isinstance(c, dict) for c in comps):
@@ -122,8 +141,16 @@ def validate(candidate, base):
     meta = candidate.get("meta")
     if not isinstance(meta, dict):
         return problems + ["shape: dataset-meta.json missing or not an object"]
+    for key in BANDS:
+        name = key.replace("_", "-") + ".json"
+        bands = candidate.get(key)
+        if bands is None:
+            if (base or {}).get(key) is not None:
+                problems.append(f"shape: {name} is missing")
+        elif not isinstance(bands, dict) or not bands:
+            problems.append(f"shape: {name} is not a non-empty object")
 
-    tickers = [c.get("ticker") for c in comps]
+    tickers = [str(t).casefold() if t else t for t in (c.get("ticker") for c in comps)]
     if any(not t for t in tickers):
         problems.append("duplicate_ticker: blank ticker present")
     seen, dups = set(), set()
@@ -146,11 +173,20 @@ def validate(candidate, base):
             before, after = _coverage(base_comps, field), _coverage(comps, field)
             if before - after > MAX_COVERAGE_DROP:
                 problems.append(f"coverage: {field} populated {before:.0%} -> {after:.0%}")
-    if isinstance(base_meta, dict):
-        for key, code in (("prices_as_of", "prices_regress"), ("fundamentals_as_of", "fundamentals_regress")):
-            old, new = str(base_meta.get(key) or ""), str(meta.get(key) or "")
-            if old and new < old:
-                problems.append(f"{code}: {key} {old} -> {new or 'missing'}")
+    latest = (today or datetime.now(timezone.utc).date()) + FUTURE_GRACE
+    for key, code in (("prices_as_of", "prices_regress"), ("fundamentals_as_of", "fundamentals_regress")):
+        raw = meta.get(key)
+        new = _iso_date(raw)
+        if raw not in (None, "") and new is None:
+            problems.append(f"bad_date: {key}={raw!r} is not a YYYY-MM-DD date")
+        elif new and new > latest:
+            problems.append(f"bad_date: {key} {raw} is in the future")
+        old = _iso_date(base_meta.get(key)) if isinstance(base_meta, dict) else None
+        # Compare only real ISO dates: a string compare of anything else is meaningless.
+        if old and not raw:
+            problems.append(f"{code}: {key} {old} -> missing")
+        elif old and new and new < old:
+            problems.append(f"{code}: {key} {old} -> {new}")
 
     problems += _news_problems(candidate.get("news"), (base or {}).get("news"))
 

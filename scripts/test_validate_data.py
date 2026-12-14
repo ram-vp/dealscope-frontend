@@ -5,9 +5,11 @@ Run: python3 scripts/test_validate_data.py
 
 import copy
 import json
+import os
 import subprocess
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -45,6 +47,8 @@ def bundle(n=300, prices="2026-10-05", funda="2026-07-11"):
         "deals": [{"target": "x"}] * 10,
         "narratives": {"T0001": {"about": "a"}},
         "meta": {"prices_as_of": prices, "fundamentals_as_of": funda, "universe_size": n, "deal_count": 10},
+        "filter_bands": {"fields": {"market_cap": {"p25": 1}}},
+        "sector_bands": {"sectors": {"__all__": {"roce": {"p25": 5}}}},
     }
 
 
@@ -152,14 +156,49 @@ cand = bundle(); cand["companies"][0].update(pe_implied_low=30, pe_implied_high=
 check("inverted P/E range blocks", "impossible_value" in codes(validate(cand, base)))
 
 print("=== Fail safe: dates ===")
+NEW_YEAR = date(2027, 1, 2)
 check("year rollover 2026-12-31 -> 2027-01-02 passes",
-      validate(bundle(prices="2027-01-02"), bundle(prices="2026-12-31")) == [])
+      validate(bundle(prices="2027-01-02"), bundle(prices="2026-12-31"), today=NEW_YEAR) == [])
 check("and back again blocks",
-      "prices_regress" in codes(validate(bundle(prices="2026-12-31"), bundle(prices="2027-01-02"))))
+      "prices_regress" in codes(validate(bundle(prices="2026-12-31"), bundle(prices="2027-01-02"), today=NEW_YEAR)))
 cand = bundle(); del cand["meta"]["prices_as_of"]
 check("missing prices date blocks", "prices_regress" in codes(validate(cand, base)))
 cand = bundle(); cand["meta"]["fundamentals_as_of"] = ""
 check("blank fundamentals date blocks", "fundamentals_regress" in codes(validate(cand, base)))
+
+
+print("=== Gaps closed: non-finite numbers ===")
+for field, bad in [("market_cap", float("nan")), ("revenue", float("inf")), ("beta", float("nan"))]:
+    cand = bundle(); cand["companies"][3][field] = bad
+    check(f"{field}={bad!r} blocks", "impossible_value" in codes(validate(cand, base)))
+
+print("=== Gaps closed: dates must be real, past ISO dates ===")
+TODAY = date(2026, 12, 14)
+check("today's date passes", validate(bundle(prices="2026-12-14"), base, today=TODAY) == [])
+check("tomorrow passes (IST runs ahead of the UTC runner)",
+      validate(bundle(prices="2026-12-15"), base, today=TODAY) == [])
+check("two days ahead blocks", "bad_date" in codes(validate(bundle(prices="2026-12-16"), base, today=TODAY)))
+check("a far-future date blocks", "bad_date" in codes(validate(bundle(funda="2099-01-01"), base, today=TODAY)))
+for bad in ("14 Dec 2026", "2026/12/14", "2026-12-14T00:00:00", "2026-13-01", "9999"):
+    check(f"non-ISO prices date {bad!r} blocks", "bad_date" in codes(validate(bundle(prices=bad), base, today=TODAY)))
+# "9" > "2" as strings: this used to pass as "newer" than 2026-10-05.
+check("non-ISO date in the first release blocks", "bad_date" in codes(validate(bundle(prices="Oct 5"), None)))
+check("a non-ISO live date is not compared (no false regress)",
+      validate(bundle(), bundle(prices="5 Oct 2026"), today=TODAY) == [])
+
+print("=== Gaps closed: case-insensitive duplicate tickers ===")
+cand = bundle(); cand["companies"][5]["ticker"] = "abc"; cand["companies"][6]["ticker"] = "ABC"
+check("ABC and abc block as duplicates", "duplicate_ticker" in codes(validate(cand, base)))
+
+print("=== Gaps closed: band files ===")
+for key, name in (("filter_bands", "filter-bands"), ("sector_bands", "sector-bands")):
+    for label, bad in (("empty object", {}), ("a list", [1]), ("a string", "x")):
+        cand = bundle(); cand[key] = bad
+        check(f"{name}.json as {label} blocks", "shape" in codes(validate(cand, base)))
+    cand = bundle(); cand[key] = None
+    check(f"{name}.json deleted while live has it blocks", "shape" in codes(validate(cand, base)))
+    first = bundle(); first[key] = None
+    check(f"{name}.json absent on both sides passes", validate(first, first) == [])
 
 print("=== Fail safe: shrink and coverage boundaries ===")
 check("lost exactly 5.0% passes (limit is inclusive)", validate(bundle(n=950), big) == [])
@@ -190,6 +229,8 @@ with tempfile.TemporaryDirectory() as d:
         (p / "deals.json").write_text(json.dumps(b["deals"]))
         (p / "narratives.json").write_text(json.dumps(b["narratives"]))
         (p / "dataset-meta.json").write_text(json.dumps(b["meta"]))
+        (p / "filter-bands.json").write_text(json.dumps(b["filter_bands"]))
+        (p / "sector-bands.json").write_text(json.dumps(b["sector_bands"]))
         return str(p)
     good, old = dump("good", bundle(prices="2026-10-06")), dump("old", base)
     r = subprocess.run([sys.executable, str(HERE / "validate_data.py"), "--candidate", good, "--base", old],
@@ -210,6 +251,81 @@ with tempfile.TemporaryDirectory() as d:
     r = subprocess.run([sys.executable, str(HERE / "validate_data.py"), "--candidate", missing, "--base", old],
                        capture_output=True, text=True)
     check("CLI exit 1 when a candidate file is missing", r.returncode == 1 and "shape" in r.stdout, r.stdout + r.stderr)
+    for label, content in [("NaN market cap", '[{"ticker": "T0000", "market_cap": NaN}]'),
+                           ("Infinity revenue", '[{"ticker": "T0000", "revenue": Infinity}]')]:
+        nan_dir = dump(label.replace(" ", "-"), bundle(prices="2026-10-06", n=1))
+        Path(nan_dir, "companies.json").write_text(content)
+        r = subprocess.run([sys.executable, str(HERE / "validate_data.py"), "--candidate", nan_dir],
+                           capture_output=True, text=True)
+        check(f"CLI blocks {label} written as a bare JSON literal", r.returncode == 1 and "impossible_value" in r.stdout,
+              r.stdout + r.stderr)
+    for label, content in [("truncated", '{"fields": '), ("empty", "{}")]:
+        band_dir = dump("bands-" + label, bundle(prices="2026-10-06"))
+        Path(band_dir, "sector-bands.json").write_text(content)
+        r = subprocess.run([sys.executable, str(HERE / "validate_data.py"), "--candidate", band_dir, "--base", old],
+                           capture_output=True, text=True)
+        check(f"CLI exit 1 on {label} sector-bands.json", r.returncode == 1, r.stdout + r.stderr)
+
+print("=== apply-data-bot.yml: rollback and token failures are reported plainly ===")
+WORKFLOW = (HERE.parent / ".github" / "workflows" / "apply-data-bot.yml").read_text()
+
+
+def step_block(name):
+    return WORKFLOW.split(f"      - name: {name}", 1)[1].split("\n      - name: ", 1)[0]
+
+
+def run_body(name):
+    block = step_block(name)
+    if "        run: |\n" not in block:
+        return block.split("        run: ", 1)[1].split("\n", 1)[0]
+    lines = block.split("        run: |\n", 1)[1].split("\n")
+    return "\n".join(line[10:] for line in lines if not line.strip() or line.startswith(" " * 10))
+
+
+def run_rollback(merge_ok):
+    with tempfile.TemporaryDirectory() as box:
+        bin_dir, log = Path(box, "bin"), Path(box, "gh.log")
+        bin_dir.mkdir()
+        stubs = {
+            "git": "exit 0\n",
+            "sleep": "exit 0\n",
+            "gh": f'printf "%s\\n" "$*" >> "{log}"\n'
+                  f'case "$1 $2" in "pr merge") exit {0 if merge_ok else 1};; esac\nexit 0\n',
+        }
+        for name, text in stubs.items():
+            Path(bin_dir, name).write_text("#!/bin/sh\n" + text)
+            Path(bin_dir, name).chmod(0o755)
+        env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "SHA": "a" * 40,
+               "RUN_URL": "https://example.invalid/run", "GH_TOKEN": "x", "MERGE_GH_TOKEN": "x"}
+        r = subprocess.run(["bash", "-c", run_body("Roll back the merge if the deploy or canary failed")],
+                           env=env, capture_output=True, text=True)
+        return r, (log.read_text() if log.exists() else "")
+
+
+r, gh_log = run_rollback(merge_ok=False)
+issue = [line for line in gh_log.splitlines() if line.startswith("issue create")]
+check("unmerged rollback: issue says 'rollback NOT merged; bad data still live'",
+      len(issue) == 1 and "rollback not merged; bad data still live" in issue[0].lower(), gh_log)
+check("unmerged rollback: issue does not claim it was reverted automatically",
+      "reverted automatically" not in gh_log, gh_log)
+check("unmerged rollback: the merge was tried 8 times, the run still fails",
+      gh_log.count("pr merge") == 8 and r.returncode == 1, gh_log + r.stdout + r.stderr)
+r, gh_log = run_rollback(merge_ok=True)
+check("merged rollback: issue says reverted automatically",
+      "reverted automatically" in gh_log and "NOT merged" not in gh_log and gh_log.count("pr merge") == 1, gh_log)
+check("merged rollback: run still fails (a rollback is never green)", r.returncode == 1)
+
+mint = step_block("Mint merge-bot token")
+report = step_block("Report a failed merge-bot token mint")
+check("token mint keeps its fallback (continue-on-error)", "continue-on-error: true" in mint)
+check("a failed mint emits ::error:: naming the token",
+      "steps.merge-token.outcome == 'failure'" in report and "::error::" in report
+      and "DEALSCOPE_MERGE_APP_PRIVATE_KEY" in report and "exit 1" not in report)
+r = subprocess.run(["bash", "-c", run_body("Report a failed merge-bot token mint")], capture_output=True, text=True)
+check("the mint error step itself exits 0 so the fallback still runs",
+      r.returncode == 0 and r.stdout.startswith("::error::"), r.stdout + r.stderr)
+check("band files from main are the validator's baseline",
+      "filter-bands sector-bands" in step_block("Verify only allowed data files changed vs main"))
 
 print(f"\n{checks - failures}/{checks} checks passed")
 sys.exit(1 if failures else 0)
