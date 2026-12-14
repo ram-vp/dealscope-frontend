@@ -161,6 +161,10 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
+      - name: Report a failed merge-bot token mint
+        if: ${{ steps.merge-token.outcome == 'failure' }}
+        run: echo "::error::Could not mint the merge-bot token from DEALSCOPE_MERGE_APP_ID / DEALSCOPE_MERGE_APP_PRIVATE_KEY (key rotated or revoked, or App uninstalled). Falling back to GITHUB_TOKEN."
+
       - name: Warn when main updates fall back to GITHUB_TOKEN
         if: ${{ steps.merge-token.outputs.token == '' }}
         run: echo "::warning::Merge-bot token unavailable, so pushes use GITHUB_TOKEN. That fails once ruleset 'Protect main' restricts updates."
@@ -204,8 +208,11 @@ jobs:
           # come from origin/main, never from the branch under test.
           rm -rf /tmp/trusted /tmp/base-data && mkdir -p /tmp/trusted /tmp/base-data
           git show origin/main:scripts/validate_data.py > /tmp/trusted/validate_data.py
-          for f in companies deals narratives dataset-meta news; do
-            git show "origin/main:data/$f.json" > "/tmp/base-data/$f.json" 2>/dev/null || true
+          for f in companies deals narratives dataset-meta news filter-bands sector-bands; do
+            # Only files main has: an empty file left by a failed `git show` is not valid JSON.
+            if git cat-file -e "origin/main:data/$f.json" 2>/dev/null; then
+              git show "origin/main:data/$f.json" > "/tmp/base-data/$f.json"
+            fi
           done
           python3 /tmp/trusted/validate_data.py --candidate data --base /tmp/base-data
           echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -368,13 +375,22 @@ jobs:
           gh pr create --base main --head "rollback/${SHA:0:7}" \
             --title "Rollback: ${SHA:0:7} failed its post-deploy canary" \
             --body "Automatic rollback. The deployment or live-site check for ${SHA} failed. Run: ${RUN_URL}"
+          MERGED=false
           for _ in 1 2 3 4 5 6 7 8; do
-            GH_TOKEN="$MERGE_GH_TOKEN" gh pr merge "rollback/${SHA:0:7}" --squash --delete-branch && break
+            if GH_TOKEN="$MERGE_GH_TOKEN" gh pr merge "rollback/${SHA:0:7}" --squash --delete-branch; then
+              MERGED=true; break
+            fi
             sleep 5
           done
-          gh issue create --title "[DealScope] Data release rolled back (${SHA:0:7})" \
-            --body "The post-deploy canary failed, so the release was reverted automatically. Run: ${RUN_URL}" || true
-          echo "::error::Release ${SHA:0:7} was rolled back."
+          if [[ "$MERGED" == true ]]; then
+            gh issue create --title "[DealScope] Data release rolled back (${SHA:0:7})" \
+              --body "The post-deploy canary failed, so the release was reverted automatically. Run: ${RUN_URL}" || true
+            echo "::error::Release ${SHA:0:7} was rolled back."
+          else
+            gh issue create --title "[DealScope] Rollback NOT merged; bad data still live (${SHA:0:7})" \
+              --body "The post-deploy canary failed. Rollback NOT merged; bad data still live. The revert PR rollback/${SHA:0:7} is open and needs merging by hand (the merge-bot token may be missing). Run: ${RUN_URL}" || true
+            echo "::error::Rollback NOT merged; bad data still live. Merge PR rollback/${SHA:0:7} by hand."
+          fi
           exit 1
 
       - name: Job summary
