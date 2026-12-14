@@ -128,6 +128,50 @@ check("half the news missing blocks", "news_shrink" in codes(validate(cand, with
 cand = copy.deepcopy(with_news); del cand["news"]
 check("news file deleted blocks", "shape" in codes(validate(cand, with_news)))
 
+print("=== Fail safe: empty and missing ===")
+cand = bundle(n=0)
+check("empty companies list against a live universe blocks", "universe_shrink" in codes(validate(cand, base)))
+for name in ("companies", "deals", "narratives"):
+    cand = bundle(); cand[name] = None
+    check(f"{name}.json missing blocks, no crash", "shape" in codes(validate(cand, base)))
+cand = bundle(); cand["companies"].append("not an object")
+check("a non-object company row blocks", "shape" in codes(validate(cand, base)))
+cand = bundle(); del cand["companies"][4]["ticker"]
+check("company without a ticker key blocks", "duplicate_ticker" in codes(validate(cand, base)))
+cand = bundle(); cand["deals"] = []
+check("deals emptied while meta still counts them blocks", "meta_mismatch" in codes(validate(cand, base)))
+cand = bundle(); cand["deals"] = {"not": "a list"}
+check("deals of the wrong shape block", "shape" in codes(validate(cand, base)))
+check("no news file when live has none passes", validate(bundle(), base) == [])
+
+print("=== Fail safe: values ===")
+for field, bad in [("market_cap", float("-inf")), ("revenue", "1000"), ("beta", True), ("total_debt", -1)]:
+    cand = bundle(); cand["companies"][3][field] = bad
+    check(f"{field}={bad!r} blocks", "impossible_value" in codes(validate(cand, base)))
+cand = bundle(); cand["companies"][0].update(pe_implied_low=30, pe_implied_high=10)
+check("inverted P/E range blocks", "impossible_value" in codes(validate(cand, base)))
+
+print("=== Fail safe: dates ===")
+check("year rollover 2026-12-31 -> 2027-01-02 passes",
+      validate(bundle(prices="2027-01-02"), bundle(prices="2026-12-31")) == [])
+check("and back again blocks",
+      "prices_regress" in codes(validate(bundle(prices="2026-12-31"), bundle(prices="2027-01-02"))))
+cand = bundle(); del cand["meta"]["prices_as_of"]
+check("missing prices date blocks", "prices_regress" in codes(validate(cand, base)))
+cand = bundle(); cand["meta"]["fundamentals_as_of"] = ""
+check("blank fundamentals date blocks", "fundamentals_regress" in codes(validate(cand, base)))
+
+print("=== Fail safe: shrink and coverage boundaries ===")
+check("lost exactly 5.0% passes (limit is inclusive)", validate(bundle(n=950), big) == [])
+cand = bundle()
+for c in cand["companies"][:12]:
+    c["market_cap"] = None
+check("4% of market caps missing passes", validate(cand, base) == [])
+cand = bundle()
+for c in cand["companies"][:18]:
+    c["market_cap"] = None
+check("6% of market caps missing blocks", "coverage" in codes(validate(cand, base)))
+
 print("=== Canary page check ===")
 meta = {"prices_as_of": "2026-10-05", "fundamentals_as_of": "2026-07-11"}
 exp = expected_strings(meta)
@@ -155,6 +199,17 @@ with tempfile.TemporaryDirectory() as d:
     r = subprocess.run([sys.executable, str(HERE / "validate_data.py"), "--candidate", dump("bad", bad), "--base", old],
                        capture_output=True, text=True)
     check("CLI exit 1 on bad data", r.returncode == 1 and "impossible_value" in r.stdout + r.stderr, r.stdout + r.stderr)
+    for label, content in [("zero-byte", ""), ("truncated", '[{"ticker": "T0000"')]:
+        broken = dump(label, bundle(prices="2026-10-06"))
+        Path(broken, "companies.json").write_text(content)
+        r = subprocess.run([sys.executable, str(HERE / "validate_data.py"), "--candidate", broken, "--base", old],
+                           capture_output=True, text=True)
+        check(f"CLI fails closed on {label} companies.json", r.returncode == 1 and "internal" in r.stdout, r.stdout + r.stderr)
+    missing = dump("missing", bundle(prices="2026-10-06"))
+    Path(missing, "narratives.json").unlink()
+    r = subprocess.run([sys.executable, str(HERE / "validate_data.py"), "--candidate", missing, "--base", old],
+                       capture_output=True, text=True)
+    check("CLI exit 1 when a candidate file is missing", r.returncode == 1 and "shape" in r.stdout, r.stdout + r.stderr)
 
 print(f"\n{checks - failures}/{checks} checks passed")
 sys.exit(1 if failures else 0)
