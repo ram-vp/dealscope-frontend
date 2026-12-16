@@ -132,7 +132,9 @@ jobs:
     needs: discover
     if: needs.discover.outputs.branches != '[]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Must outlive the deploy wait (20 min) + canary (5 min): at 15 a slow
+    # deploy cancelled run 46275866927 (scripts/test_data_bot_security.py).
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
