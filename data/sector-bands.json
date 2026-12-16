@@ -23,20 +23,20 @@
       "ebitdaMargin": {
         "p25": 6.3,
         "p50": 11.7,
-        "p75": 19.0,
-        "sample_size": 2162
+        "p75": 18.9,
+        "sample_size": 2161
       },
       "revenueGrowth": {
         "p25": 6.3,
         "p50": 19.6,
         "p75": 37.8,
-        "sample_size": 2347
+        "sample_size": 2346
       },
       "totalDebt": {
         "p25": 39,
         "p50": 188,
         "p75": 920,
-        "sample_size": 2360
+        "sample_size": 2359
       },
       "peRatio": {
         "p25": 12.6,
@@ -45,10 +45,10 @@
         "sample_size": 2038
       },
       "revenue": {
-        "p25": 335,
-        "p50": 1107,
-        "p75": 3824,
-        "sample_size": 2355
+        "p25": 334,
+        "p50": 1109,
+        "p75": 3826,
+        "sample_size": 2354
       },
       "marketCap": {
         "p25": 391,
@@ -622,33 +622,33 @@
       },
       "ebitdaMargin": {
         "p25": 5.8,
-        "p50": 11.9,
-        "p75": 18.5,
-        "sample_size": 166
+        "p50": 11.8,
+        "p75": 18.4,
+        "sample_size": 165
       },
       "revenueGrowth": {
         "p25": 5.1,
-        "p50": 16.5,
-        "p75": 34.6,
-        "sample_size": 168
+        "p50": 16.1,
+        "p75": 34.2,
+        "sample_size": 167
       },
       "totalDebt": {
-        "p25": 21,
-        "p50": 86,
-        "p75": 375,
-        "sample_size": 166
+        "p25": 20,
+        "p50": 84,
+        "p75": 377,
+        "sample_size": 165
       },
       "peRatio": {
-        "p25": 15.0,
+        "p25": 14.9,
         "p50": 25.4,
         "p75": 52.6,
         "sample_size": 140
       },
       "revenue": {
-        "p25": 219,
-        "p50": 803,
-        "p75": 2859,
-        "sample_size": 166
+        "p25": 218,
+        "p50": 806,
+        "p75": 2883,
+        "sample_size": 165
       },
       "marketCap": {
         "p25": 386,
@@ -725,7 +725,7 @@
       "ebitdaMargin": {
         "p25": 6.3,
         "p50": 11.7,
-        "p75": 19.0,
+        "p75": 18.9,
         "sample_size": 0,
         "fallback": true
       },
@@ -751,9 +751,9 @@
         "fallback": true
       },
       "revenue": {
-        "p25": 335,
-        "p50": 1107,
-        "p75": 3824,
+        "p25": 334,
+        "p50": 1109,
+        "p75": 3826,
         "sample_size": 1,
         "fallback": true
       },
