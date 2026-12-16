@@ -217,5 +217,26 @@ check("the rollback merge (an update to main) uses the merge bot",
 check("the rollback issue is still opened with GITHUB_TOKEN (the App has no issues permission)",
       "GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}" in rollback and 'GH_TOKEN="$MERGE_GH_TOKEN" gh issue' not in rollback)
 
+print("=== The apply job outlives its own deploy and canary waits ===")
+# Run 46275866927 (29 Nov) was cancelled by a 15-minute job timeout at check
+# 44/60 of a 20-minute deploy wait: a red run, and the "slow is not broken"
+# path could never finish.
+
+
+def loop_seconds(block):
+    """Worst-case seconds of the `for i in $(seq 1 N)` ... `sleep S` loop."""
+    n = re.search(r"seq 1 (\d+)", block)
+    s = re.search(r"sleep (\d+)", block)
+    return int(n.group(1)) * int(s.group(1)) if n and s else 0
+
+
+apply_timeout = re.search(r"timeout-minutes: (\d+)", BOT.split("  apply:", 1)[1])
+deploy_wait = loop_seconds(step_block("Canary - wait for the production deployment"))
+canary_wait = loop_seconds(step_block("Canary - the live site must show the new dates"))
+check("both canary loops are bounded", deploy_wait > 0 and canary_wait > 0, f"{deploy_wait}s, {canary_wait}s")
+check("apply timeout >= deploy wait + canary wait + 5 min",
+      apply_timeout is not None and int(apply_timeout.group(1)) * 60 >= deploy_wait + canary_wait + 300,
+      f"timeout {apply_timeout.group(1) if apply_timeout else '?'} min, waits {(deploy_wait + canary_wait) // 60} min")
+
 print(f"\n{checks - failures}/{checks} checks passed")
 sys.exit(1 if failures else 0)
